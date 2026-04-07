@@ -1,4 +1,4 @@
-const { ChannelType, PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { ChannelType, PermissionsBitField, EmbedBuilder } = require('discord.js');
 const { DateTime } = require('luxon');
 const { getEconomicCalendar } = require('../services/newsService');
 
@@ -8,7 +8,6 @@ const { getEconomicCalendar } = require('../services/newsService');
  */
 async function createBotInfoChannel(guild) {
     const channelsToCreate = [
-        { name: 'yourtradingbuddy', topic: '🤖 Your Trading Buddy - Welcome & Commands Hub' },
         { name: 'trading-calender', topic: '📅 Trading Calendar - Schedule & Events' }
     ];
 
@@ -51,15 +50,8 @@ async function createBotInfoChannel(guild) {
                 ]
             });
 
-            // Send welcome message only to yourtradingbuddy channel
-            if (channelName === 'yourtradingbuddy') {
-                await sendWelcomeMessage(newChannel);
-            }
-
             // Send economic calendar immediately to trading-calender channel
-            if (channelName === 'trading-calender') {
-                await postEconomicCalendar(newChannel);
-            }
+            await postEconomicCalendar(newChannel);
 
             console.log(`[INFO] Created channel #${channelName} in guild: ${guild.name}`);
             createdChannels.push(newChannel);
@@ -174,94 +166,4 @@ function formatEventTime(event) {
     return event.time || 'All Day';
 }
 
-/**
- * Sends the welcome/info embed to the channel with "Create my private space" button
- * @param {import('discord.js').TextChannel} channel 
- */
-async function sendWelcomeMessage(channel) {
-    const welcomeEmbed = new EmbedBuilder()
-        .setColor(0x0099FF)
-        .setTitle('📊 Welcome to Trading Journal Bot!')
-        .setDescription(
-            'I help you track and analyze your trading performance.\n\n' +
-            '**How to use:**\n' +
-            '1️⃣ Export your trades from NinjaTrader as `.xlsx`\n' +
-            '2️⃣ Drag & drop the file in any channel\n' +
-            '3️⃣ Get instant statistics, charts, and insights!\n\n' +
-            '🔒 Your data is private - I create a personal channel just for you.'
-        )
-        .setThumbnail(channel.client.user.displayAvatarURL())
-        .setTimestamp();
-
-    const commandsEmbed = new EmbedBuilder()
-        .setColor(0x00FF00)
-        .setTitle('📋 Available Commands')
-        .addFields(
-            {
-                name: '📁 Import Trades',
-                value: 'Drag & drop your `.xlsx` file (NinjaTrader export)',
-                inline: false
-            },
-            {
-                name: '📊 Statistics',
-                value: [
-                    '`!stats` - Global trading statistics',
-                    '`!today` - Today\'s performance',
-                    '`!week` - Weekly performance',
-                    '`!month [MM] [YYYY]` - Monthly performance',
-                    '`!calendar [MM] [YYYY]` - Visual calendar',
-                    '`!pnl` - P&L breakdown by instrument',
-                    '`!compare` - Compare this month vs last month',
-                ].join('\n'),
-                inline: false
-            },
-            {
-                name: '🏆 Trades & Ranking',
-                value: [
-                    '`!best` - Your top 10 winning trades',
-                    '`!worst` - Your top 10 losing trades',
-                    '`!leaderboard` - Server ranking',
-                    '`!rank` - Your position in ranking',
-                ].join('\n'),
-                inline: false
-            },
-            {
-                name: '⚙️ Management',
-                value: [
-                    '`!export` - Export trades to CSV',
-                    '`!reset` - ⚠️ Delete all your data',
-                    '`!help` - Show help message',
-                ].join('\n'),
-                inline: false
-            }
-        )
-        .setFooter({ text: 'Use these commands in any channel!' });
-
-    const featuresEmbed = new EmbedBuilder()
-        .setColor(0xFFD700)
-        .setTitle('✨ Features')
-        .addFields(
-            { name: '📈 Equity Curve', value: 'Visual chart of your cumulative profits', inline: true },
-            { name: '📅 Calendar Heatmap', value: 'Daily P&L visualization', inline: true },
-            { name: '🎯 Win Rate', value: 'Track your success rate', inline: true },
-            { name: '💰 Profit Factor', value: 'Risk/reward analysis', inline: true },
-            { name: '🔥 Streaks', value: 'Track your winning streaks', inline: true },
-            { name: '🏆 Badges', value: 'Earn achievements', inline: true }
-        );
-
-    // Create "Create my private space" button
-    const privateSpaceButton = new ActionRowBuilder()
-        .addComponents(
-            new ButtonBuilder()
-                .setCustomId('create_private_space')
-                .setLabel('🔒 Create my private space')
-                .setStyle(ButtonStyle.Primary)
-        );
-
-    await channel.send({ 
-        embeds: [welcomeEmbed, commandsEmbed, featuresEmbed],
-        components: [privateSpaceButton]
-    });
-}
-
-module.exports = { createBotInfoChannel, sendWelcomeMessage };
+module.exports = { createBotInfoChannel };

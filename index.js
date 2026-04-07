@@ -4,8 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const cron = require('node-cron');
 const { DateTime } = require('luxon');
-const fileHandler = require('./src/handlers/fileHandler');
-const buttonHandler = require('./src/handlers/buttonHandler');
+
 const { createBotInfoChannel } = require('./src/utils/botSetup');
 const { SecurityWatch } = require('./security-watch-module/dist');
 const { getEconomicCalendar } = require('./src/services/newsService');
@@ -71,10 +70,9 @@ client.once('ready', async () => {
         console.error('❌ Failed to initialize SecurityWatch:', error);
     }
 
-    // Create info channel in all existing guilds
+    // Create trading-calender channel and scan historical messages
     for (const guild of client.guilds.cache.values()) {
         await createBotInfoChannel(guild);
-        // Scan historical messages for each guild
         await scanHistoricalMessages(guild);
     }
 
@@ -85,8 +83,8 @@ client.once('ready', async () => {
 // --- Guild Join Event (when bot joins a new server) ---
 client.on('guildCreate', async (guild) => {
     console.log(`[NEW] Joined server: ${guild.name} (${guild.id})`);
+    // Create trading-calender channel and scan historical messages
     await createBotInfoChannel(guild);
-    // Scan historical messages when joining a new guild
     await scanHistoricalMessages(guild);
 });
 
@@ -99,17 +97,6 @@ client.on('messageCreate', async message => {
         await securityWatch.scanMessage(message);
     } catch (error) {
         console.error('❌ SecurityWatch scan error:', error);
-    }
-
-    // Handle file uploads
-    if (message.attachments.size > 0) {
-        const xlsxAttachment = message.attachments.find(att =>
-            att.name.endsWith('.xlsx') || att.name.endsWith('.xls')
-        );
-        if (xlsxAttachment) {
-            await fileHandler.handle(message, xlsxAttachment);
-            return;
-        }
     }
 
     // Handle commands
@@ -132,13 +119,6 @@ client.on('messageCreate', async message => {
 
 // --- Login ---
 client.login(process.env.DISCORD_TOKEN);
-
-// --- Button Interaction Handler ---
-client.on('interactionCreate', async (interaction) => {
-    if (interaction.isButton()) {
-        await buttonHandler.execute(interaction);
-    }
-});
 
 // --- Graceful Shutdown ---
 process.on('SIGINT', async () => {
@@ -164,7 +144,6 @@ async function scanHistoricalMessages(guild) {
         );
 
         let totalMessagesScanned = 0;
-        let totalFilesFound = 0;
         let totalDetections = 0;
 
         for (const [, channel] of textChannels) {
@@ -217,33 +196,6 @@ async function scanHistoricalMessages(guild) {
                         console.error(`[HISTORY] SecurityWatch error for message ${message.id}:`, error.message);
                     }
 
-                    // Check for Excel files
-                    if (message.attachments.size > 0) {
-                        const xlsxAttachment = message.attachments.find(att =>
-                            att.name.endsWith('.xlsx') || att.name.endsWith('.xls')
-                        );
-                        if (xlsxAttachment) {
-                            console.log(`[HISTORY] Found Excel file in history: ${xlsxAttachment.name} from ${message.author.username}`);
-                            totalFilesFound++;
-                            
-                            // Process the file
-                            try {
-                                // Create a mock message object with the necessary properties
-                                const mockMessage = {
-                                    ...message,
-                                    channel: message.channel,
-                                    author: message.author,
-                                    guild: message.guild,
-                                    reply: message.reply.bind(message),
-                                    attachments: message.attachments
-                                };
-                                await fileHandler.handle(mockMessage, xlsxAttachment);
-                            } catch (error) {
-                                console.error(`[HISTORY] Error processing file ${xlsxAttachment.name}:`, error.message);
-                            }
-                        }
-                    }
-
                     totalMessagesScanned++;
                 }
 
@@ -254,7 +206,6 @@ async function scanHistoricalMessages(guild) {
 
         console.log(`[HISTORY] ✅ Scan complete for ${guild.name}:`);
         console.log(`    - Messages scanned: ${totalMessagesScanned}`);
-        console.log(`    - Excel files found: ${totalFilesFound}`);
         console.log(`    - Security detections: ${totalDetections}`);
 
     } catch (error) {
@@ -262,17 +213,98 @@ async function scanHistoricalMessages(guild) {
     }
 }
 
+// Store for tracking reminded events (to avoid duplicates)
+const remindedEvents = new Set();
+
 // --- Daily Economic Calendar Cron Job ---
 function scheduleDailyCalendar() {
     // Run at 00:01 every day (Paris timezone)
     cron.schedule('1 0 * * *', async () => {
         console.log('[CRON] Posting daily economic calendar...');
+        // Clear reminded events at start of new day
+        remindedEvents.clear();
         await postDailyCalendarToAllGuilds();
     }, {
         timezone: 'Europe/Paris'
     });
 
+    // Run reminder checker every minute
+    cron.schedule('* * * * *', async () => {
+        await checkUpcomingEvents();
+    }, {
+        timezone: 'Europe/Paris'
+    });
+
     console.log('[CRON] Daily calendar scheduled for 00:01 Europe/Paris');
+    console.log('[CRON] Event reminders scheduled (5 min before high/medium impact)');
+}
+
+// --- Event Reminder Checker ---
+async function checkUpcomingEvents() {
+    try {
+        const events = await getEconomicCalendar();
+        if (!events || events.length === 0) return;
+
+        const now = DateTime.now().setZone('Europe/Paris');
+        const reminderWindowMs = 5 * 60 * 1000; // 5 minutes
+
+        for (const event of events) {
+            // Only check high/medium impact events
+            if (event.impact !== 'high' && event.impact !== 'medium') continue;
+            if (!event.eventDateTimeUtc) continue;
+
+            const eventTime = DateTime.fromISO(event.eventDateTimeUtc, { zone: 'utc' }).setZone('Europe/Paris');
+            const timeDiff = eventTime.toMillis() - now.toMillis();
+
+            // Check if event is between 4-5 minutes away (to avoid double reminders)
+            if (timeDiff > 4 * 60 * 1000 && timeDiff <= 5 * 60 * 1000) {
+                const eventKey = `${event.date}-${event.time}-${event.event}`;
+                
+                if (!remindedEvents.has(eventKey)) {
+                    remindedEvents.add(eventKey);
+                    await sendEventReminder(event);
+                }
+            }
+        }
+    } catch (error) {
+        console.error('[REMINDER] Error checking upcoming events:', error.message);
+    }
+}
+
+// --- Send Event Reminder ---
+async function sendEventReminder(event) {
+    const flag = getFlagEmoji(event.country);
+    const impactEmoji = formatImpact(event.impact);
+    const impactText = event.impact === 'high' ? 'HIGH IMPACT' : 'MEDIUM IMPACT';
+    
+    const embed = new EmbedBuilder()
+        .setColor(event.impact === 'high' ? '#FF0000' : '#FF6600')
+        .setTitle(`${impactEmoji} ${impactText} Event in 5 Minutes`)
+        .setDescription(
+            `**${flag} ${event.event}**\n` +
+            `🕒 Time: ${formatEventTime(event)} (Paris)\n` +
+            `📊 Impact: ${impactText}`
+        )
+        .setTimestamp();
+
+    // Post to all guilds' trading-calendar channels
+    for (const guild of client.guilds.cache.values()) {
+        const calendarChannel = guild.channels.cache.find(
+            c => c.name === 'trading-calender' && c.type === 0
+        );
+
+        if (calendarChannel) {
+            try {
+                await calendarChannel.send({
+                    content: '@everyone ⏰ Upcoming economic event!',
+                    embeds: [embed]
+                });
+                console.log(`[REMINDER] Sent reminder for "${event.event}" in ${guild.name}`);
+            } catch (error) {
+                console.error(`[REMINDER] Failed to send reminder in ${guild.name}:`, error.message);
+            }
+        }
+    }
 }
 
 // Helper function to get currency flag emoji

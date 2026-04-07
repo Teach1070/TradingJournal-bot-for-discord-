@@ -1,0 +1,57 @@
+# Render.com deployment configuration
+# This file defines the services for the SecurityWatch Discord Bot
+
+services:
+  # Discord Bot - Worker (pas d'URL publique)
+  - type: worker
+    name: securitywatch-bot
+    runtime: node
+    buildCommand: npm install && cd security-watch-module && npm install && npx tsc
+    startCommand: node index.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DISCORD_TOKEN
+        sync: false  # Set in Render dashboard: DISCORD_TOKEN
+      - key: DATABASE_URL
+        fromDatabase:
+          name: securitywatch-db
+          property: connectionString
+
+  # API Server - Web Service avec URL publique
+  # URL générée: https://securitywatch-api.onrender.com (ou similaire)
+  - type: web
+    name: securitywatch-api
+    runtime: node
+    buildCommand: npm install
+    startCommand: node api/server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: securitywatch-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false  # Set in Render dashboard: votre mot de passe
+    healthCheckPath: /api/health
+
+  # Dashboard - Site statique avec URL publique
+  # URL générée: https://securitywatch-dashboard.onrender.com (ou similaire)
+  - type: web
+    name: securitywatch-dashboard
+    runtime: static
+    buildCommand: cd security-watch-dashboard && npm install && npm run build
+    staticPublishPath: ./security-watch-dashboard/dist
+    # Pas besoin de VITE_API_URL ici car l'URL est demandée au premier démarrage
+    # et stockée dans le localStorage du navigateur
+
+databases:
+  - name: securitywatch-db
+    databaseName: securitywatch
+    user: securitywatch
+    plan: free

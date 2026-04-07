@@ -11,5 +11,13 @@ export default defineConfig({
         changeOrigin: true
       }
     }
+  },
+  build: {
+    outDir: 'dist',
+    sourcemap: true,
+  },
+  define: {
+    // Les variables d'environnement sont injectées au build time
+    // mais on utilise plutôt localStorage pour la configuration dynamique
   }
 });
