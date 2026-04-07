@@ -1,16 +1,13 @@
 {
-  "name": "discord-bot-for-trading",
+  "name": "securitywatch-bot",
   "version": "2.0.0",
-  "description": "SecurityWatch Discord Bot with PostgreSQL",
-  "main": "index.js",
+  "description": "SecurityWatch Discord Bot - Security monitoring only",
+  "main": "unified-server.js",
   "engines": {
     "node": ">=18.0.0"
   },
   "dependencies": {
     "axios": "^1.13.5",
-    "bcryptjs": "^2.4.3",
-    "chart.js": "^4.5.1",
-    "chartjs-node-canvas": "^5.0.0",
     "cors": "^2.8.5",
     "discord.js": "^14.25.1",
     "dotenv": "^17.2.3",
@@ -19,23 +16,14 @@
     "luxon": "^3.7.2",
     "node-cron": "^4.2.1",
     "pg": "^8.11.3",
-    "sqlite3": "^5.1.7",
-    "xlsx": "^0.18.5",
     "xml2js": "^0.6.2"
   },
   "scripts": {
     "start": "node unified-server.js",
-    "start:legacy": "node index.js",
-    "start:api": "node api/server.js",
-    "dev": "nodemon unified-server.js",
-    "dev:legacy": "nodemon index.js",
-    "build": "cd security-watch-module && npm install && npx tsc && cd ../security-watch-dashboard && npm install && npm run build",
-    "build:module": "cd security-watch-module && npm install && npx tsc",
-    "build:dashboard": "cd security-watch-dashboard && npm install && npm run build",
-    "db:migrate": "node database/runMigrations.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "cd security-watch-module && npm install && npx tsc",
+    "dev": "node unified-server.js"
   },
-  "keywords": ["discord", "bot", "security", "postgresql"],
+  "keywords": ["discord", "bot", "security", "monitoring"],
   "author": "",
   "license": "ISC"
 }

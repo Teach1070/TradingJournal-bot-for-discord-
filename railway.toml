@@ -1,11 +1,6 @@
 [build]
 builder = "nixpacks"
-buildCommand = "chmod +x build.sh && ./build.sh"
-
-[build.env]
-NIXPACKS_PKGS = "python3 gnumake gcc"
-NODE_ENV = "production"
-NPM_CONFIG_LEGACY_PEER_DEPS = "true"
+buildCommand = "cd security-watch-module && npm install && npx tsc"
 
 [deploy]
 startCommand = "node unified-server.js"
@@ -13,6 +8,3 @@ restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
 healthcheckPath = "/health"
 healthcheckTimeout = 100
-
-[deploy.env]
-SKIP_TRADING_COMMANDS = "true"

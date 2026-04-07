@@ -2,58 +2,33 @@ const { EmbedBuilder } = require('discord.js');
 
 module.exports = {
     name: 'help',
-    description: 'Displays all available commands',
+    description: 'Displays available commands',
     async execute(message, args) {
         const embed = new EmbedBuilder()
             .setColor(0x0099FF)
-            .setTitle('📖 Trading Journal Bot - Help Center')
-            .setDescription('Your personal trading performance analyzer!')
+            .setTitle('🔒 SecurityWatch Bot - Help')
+            .setDescription('Security monitoring and economic calendar bot')
             .addFields(
                 {
-                    name: '📁 Import Trades',
-                    value: 'Simply **drag & drop** your `.xlsx` file (NinjaTrader export) into any channel.\nThe bot will automatically analyze and save your trades.',
+                    name: '🛡️ Security',
+                    value: 'The bot automatically scans all messages for sensitive data (passwords, API keys, emails, etc.) and warns users.',
                     inline: false
                 },
                 {
-                    name: '📊 Statistics',
+                    name: '📅 Commands',
                     value: [
-                        '`!stats` - **Interactive dashboard** with buttons',
-                        '`!analyze` - **Advanced analysis** (R:R, drawdown, etc.)',
-                        '`!today` - Today\'s performance',
-                        '`!week` - Weekly performance',
-                        '`!month [MM] [YYYY]` - Monthly performance',
-                        '`!calendar [MM] [YYYY]` - Visual calendar',
-                        '`!pnl` - P&L breakdown by instrument',
-                        '`!compare` - Compare this month vs last month',
-                    ].join('\n'),
-                    inline: false
-                },
-                {
-                    name: '🏆 Trades & Ranking',
-                    value: [
-                        '`!best` - Your top 10 winning trades',
-                        '`!worst` - Your top 10 losing trades',
-                        '`!leaderboard` - Server ranking',
-                        '`!rank` - Your position in ranking',
-                    ].join('\n'),
-                    inline: false
-                },
-                {
-                    name: '⚙️ Management',
-                    value: [
-                        '`!export` - Export trades to CSV',
-                        '`!reset` - ⚠️ Delete ALL your data',
+                        '`!economic` - Economic calendar for today',
                         '`!help` - Show this message',
                     ].join('\n'),
                     inline: false
                 },
                 {
-                    name: '🔒 Privacy',
-                    value: 'Your data is stored locally. The bot creates a private channel for your results.',
+                    name: '📊 Dashboard',
+                    value: 'View detections and stats via the web dashboard.',
                     inline: false
                 }
             )
-            .setFooter({ text: 'Trading Journal Bot • Made with ❤️' })
+            .setFooter({ text: 'SecurityWatch - Protecting your server' })
             .setTimestamp();
 
         await message.reply({ embeds: [embed] });
