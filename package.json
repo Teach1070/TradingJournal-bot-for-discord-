@@ -24,11 +24,14 @@
     "xml2js": "^0.6.2"
   },
   "scripts": {
-    "start": "node index.js",
+    "start": "node unified-server.js",
+    "start:legacy": "node index.js",
     "start:api": "node api/server.js",
-    "dev": "nodemon index.js",
-    "dev:api": "nodemon api/server.js",
-    "build": "cd security-watch-module && npm install && npx tsc",
+    "dev": "nodemon unified-server.js",
+    "dev:legacy": "nodemon index.js",
+    "build": "cd security-watch-module && npm install && npx tsc && cd ../security-watch-dashboard && npm install && npm run build",
+    "build:module": "cd security-watch-module && npm install && npx tsc",
+    "build:dashboard": "cd security-watch-dashboard && npm install && npm run build",
     "db:migrate": "node database/runMigrations.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
