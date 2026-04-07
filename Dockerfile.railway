@@ -1,0 +1,23 @@
+# Railway.app Dockerfile for SecurityWatch Bot
+FROM node:18-alpine
+
+WORKDIR /app
+
+# Installer les dépendances système
+RUN apk add --no-cache python3 make g++
+
+# Copier package.json
+COPY package*.json ./
+RUN npm install --production
+
+# Copier le code
+COPY . .
+
+# Compiler SecurityWatch module
+RUN cd security-watch-module && npm install && npx tsc
+
+# Exposer le port (pour l'API si nécessaire)
+EXPOSE 3001
+
+# Commande de démarrage
+CMD ["node", "index.js"]
