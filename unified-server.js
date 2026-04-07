@@ -27,6 +27,15 @@ if (process.env.DATABASE_URL) {
     }
 }
 
+// In-memory storage for detections (when no PostgreSQL)
+const memoryDetections = [];
+const memoryStats = {
+    total: 0,
+    byType: {},
+    byRisk: { high: 0, medium: 0, low: 0 },
+    uniqueUsers: new Set()
+};
+
 // ========== DISCORD BOT ==========
 const client = new Client({
     intents: [
@@ -45,24 +54,39 @@ const securityWatch = new SecurityWatch({
     onDetection: async (detection) => {
         console.log(`🔒 [SecurityWatch] ${detection.detectedType} from ${detection.username} (risk: ${detection.riskScore})`);
         
+        // Save to memory (always)
+        const detectionRecord = {
+            id: Date.now().toString(),
+            userId: detection.userId,
+            username: detection.username,
+            channelId: detection.channelId,
+            channelName: detection.channelName,
+            guildId: detection.guildId,
+            guildName: detection.guildName,
+            detectedType: detection.detectedType,
+            matchedPattern: detection.matchedPattern,
+            matchedValue: detection.matchedValue,
+            riskScore: detection.riskScore,
+            context: detection.context,
+            messageContent: detection.messageContent,
+            messageId: detection.messageId,
+            timestamp: new Date()
+        };
+        memoryDetections.unshift(detectionRecord); // Add to beginning
+        if (memoryDetections.length > 1000) memoryDetections.pop(); // Keep last 1000
+        
+        // Update stats
+        memoryStats.total++;
+        memoryStats.byType[detection.detectedType] = (memoryStats.byType[detection.detectedType] || 0) + 1;
+        memoryStats.uniqueUsers.add(detection.userId);
+        if (detection.riskScore >= 80) memoryStats.byRisk.high++;
+        else if (detection.riskScore >= 50) memoryStats.byRisk.medium++;
+        else memoryStats.byRisk.low++;
+        
+        // Also save to PostgreSQL if available
         if (pgService) {
             try {
-                await pgService.saveDetection({
-                    userId: detection.userId,
-                    username: detection.username,
-                    channelId: detection.channelId,
-                    channelName: detection.channelName,
-                    guildId: detection.guildId,
-                    guildName: detection.guildName,
-                    detectedType: detection.detectedType,
-                    matchedPattern: detection.matchedPattern,
-                    matchedValue: detection.matchedValue,
-                    riskScore: detection.riskScore,
-                    context: detection.context,
-                    messageContent: detection.messageContent,
-                    messageId: detection.messageId,
-                    timestamp: new Date()
-                });
+                await pgService.saveDetection(detectionRecord);
             } catch (err) {
                 console.error('DB save error:', err.message);
             }
@@ -229,7 +253,22 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.get('/api/detections', authenticateToken, async (req, res) => {
     try {
-        const detections = pgService ? await pgService.getDetections(req.query) : [];
+        let detections;
+        if (pgService) {
+            detections = await pgService.getDetections(req.query);
+        } else {
+            // Filter from memory
+            detections = memoryDetections;
+            if (req.query.type) {
+                detections = detections.filter(d => d.detectedType === req.query.type);
+            }
+            if (req.query.min_risk) {
+                detections = detections.filter(d => d.riskScore >= parseInt(req.query.min_risk));
+            }
+            if (req.query.limit) {
+                detections = detections.slice(0, parseInt(req.query.limit));
+            }
+        }
         res.json({ success: true, count: detections.length, detections });
     } catch (e) {
         res.status(500).json({ error: e.message });
@@ -238,7 +277,21 @@ app.get('/api/detections', authenticateToken, async (req, res) => {
 
 app.get('/api/stats', authenticateToken, async (req, res) => {
     try {
-        const stats = pgService ? await pgService.getStats() : { total: 0 };
+        let stats;
+        if (pgService) {
+            stats = await pgService.getStats();
+        } else {
+            // Calculate from memory
+            const today = new Date().toDateString();
+            const todayCount = memoryDetections.filter(d => new Date(d.timestamp).toDateString() === today).length;
+            stats = {
+                total: memoryStats.total,
+                today: todayCount,
+                uniqueUsers: memoryStats.uniqueUsers.size,
+                byType: memoryStats.byType,
+                byRisk: memoryStats.byRisk
+            };
+        }
         res.json({ success: true, stats });
     } catch (e) {
         res.status(500).json({ error: e.message });
