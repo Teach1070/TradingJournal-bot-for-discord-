@@ -160,9 +160,35 @@ client.on('messageCreate', async message => {
 // --- Login ---
 client.login(process.env.DISCORD_TOKEN);
 
+// --- Health Check Server (for Railway) ---
+const http = require('http');
+const healthServer = http.createServer((req, res) => {
+    if (req.url === '/health') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+            status: 'ok',
+            bot: client.user ? 'online' : 'connecting',
+            timestamp: new Date().toISOString()
+        }));
+    } else {
+        res.writeHead(404);
+        res.end('Not found');
+    }
+});
+
+const PORT = process.env.PORT || 3000;
+healthServer.listen(PORT, () => {
+    console.log(`🏥 Health check server running on port ${PORT}`);
+});
+
 // --- Graceful Shutdown ---
 process.on('SIGINT', async () => {
     console.log('\n🛑 Shutting down bot...');
+    
+    // Close health server
+    healthServer.close(() => {
+        console.log('🏥 Health server closed');
+    });
     
     // Close PostgreSQL connection
     if (pgService) {
