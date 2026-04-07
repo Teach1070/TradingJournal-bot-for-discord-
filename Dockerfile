@@ -1,26 +1,22 @@
 # SecurityWatch Discord Bot - Dockerfile
-FROM node:18-alpine
+FROM node:18-slim
 
-# Définir le répertoire de travail
 WORKDIR /app
 
-# Installer les dépendances système nécessaires
-RUN apk add --no-cache python3 make g++
+# Copier le package.json allégé (sans canvas)
+COPY package.railway.json ./package.json
 
-# Copier les fichiers de dépendances
-COPY package*.json ./
-
-# Installer les dépendances Node.js
+# Installer les dépendances
 RUN npm install --production
 
-# Copier le code source
+# Copier le code
 COPY . .
 
-# Compiler le module SecurityWatch TypeScript
+# Compiler SecurityWatch module
 RUN cd security-watch-module && npm install && npx tsc
 
-# Exécuter les migrations de base de données (sera fait au démarrage)
-# Le démarrage réel est géré par docker-compose ou render.yaml
+# Exposer le port
+EXPOSE 3001
 
-# Commande par défaut
+# Commande de démarrage
 CMD ["node", "index.js"]
