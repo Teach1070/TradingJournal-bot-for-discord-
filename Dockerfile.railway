@@ -1,14 +1,23 @@
 # Railway.app Dockerfile for SecurityWatch Bot
-FROM node:18-alpine
+# Version allégée sans canvas (pas besoin de graphiques)
+
+FROM node:18-slim
 
 WORKDIR /app
 
-# Installer les dépendances système
-RUN apk add --no-cache python3 make g++
+# Installer les dépendances système nécessaires pour PostgreSQL
+RUN apt-get update && apt-get install -y \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
 
-# Copier package.json
-COPY package*.json ./
-RUN npm install --production
+# Copier le package.json allégé
+COPY package.railway.json ./package.json
+COPY package-lock.json ./
+
+# Installer les dépendances
+RUN npm ci --only=production
 
 # Copier le code
 COPY . .
@@ -16,7 +25,7 @@ COPY . .
 # Compiler SecurityWatch module
 RUN cd security-watch-module && npm install && npx tsc
 
-# Exposer le port (pour l'API si nécessaire)
+# Exposer le port (pour l'API)
 EXPOSE 3001
 
 # Commande de démarrage

@@ -1,0 +1,13 @@
+# Railway Nixpacks configuration
+# Alternative au Dockerfile
+
+[phases.build]
+cmds = [
+    "cd security-watch-module && npm install && npx tsc"
+]
+
+[phases.setup]
+nixPkgs = ["nodejs_18", "npm-9"]
+
+[start]
+cmd = "node index.js"
