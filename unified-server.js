@@ -359,8 +359,43 @@ if (fs.existsSync(dashboardPath)) {
     
     console.log(`📊 Dashboard will be served from: ${dashboardPath}`);
 } else {
+    // Fallback: simple HTML page when dashboard is not built
     console.warn(`⚠️ Dashboard not found at: ${dashboardPath}`);
-    console.warn('   Run: cd security-watch-dashboard && npm run build');
+    console.warn('   Dashboard will show placeholder page');
+    
+    app.get('/', (req, res) => {
+        res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>SecurityWatch Bot</title>
+            <style>
+                body { font-family: Arial, sans-serif; max-width: 800px; margin: 50px auto; padding: 20px; }
+                .status { padding: 20px; border-radius: 8px; margin: 20px 0; }
+                .online { background: #d4edda; color: #155724; }
+                .warning { background: #fff3cd; color: #856404; }
+                code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; }
+            </style>
+        </head>
+        <body>
+            <h1>🔒 SecurityWatch Bot</h1>
+            <div class="status ${client.user ? 'online' : 'warning'}">
+                <h2>Bot Status: ${client.user ? '✅ Online' : '⏳ Connecting...'}</h2>
+                <p>Bot: ${client.user ? client.user.tag : 'Not connected'}</p>
+                <p>Database: ${pgService ? '🐘 PostgreSQL' : '⚠️ In-memory (no persistence)'}</p>
+            </div>
+            <h3>API Endpoints:</h3>
+            <ul>
+                <li><code>/health</code> - Health check</li>
+                <li><code>/api/health</code> - API status</li>
+                <li><code>/api/detections</code> - List detections (requires auth)</li>
+                <li><code>/api/stats</code> - Statistics (requires auth)</li>
+            </ul>
+            <p><em>Note: Dashboard UI not built. Run <code>npm run build:dashboard</code> to build it.</em></p>
+        </body>
+        </html>
+        `);
+    });
 }
 
 // Legacy health check for Railway

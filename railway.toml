@@ -1,15 +1,13 @@
 [build]
 builder = "nixpacks"
-# Build: TypeScript module + Dashboard
-buildCommand = "cd security-watch-module && npm install && npx tsc && cd ../security-watch-dashboard && npm install && npm run build"
+buildCommand = "chmod +x build.sh && ./build.sh"
 
 [build.env]
-# Variables pour compiler sqlite3
 NIXPACKS_PKGS = "python3 gnumake gcc"
 NODE_ENV = "production"
+NPM_CONFIG_LEGACY_PEER_DEPS = "true"
 
 [deploy]
-# Utiliser le serveur unifié (bot + API + dashboard)
 startCommand = "node unified-server.js"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
