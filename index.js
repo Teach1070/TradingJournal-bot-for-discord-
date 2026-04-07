@@ -9,6 +9,12 @@ const { createBotInfoChannel } = require('./src/utils/botSetup');
 const { SecurityWatch } = require('./security-watch-module/dist');
 const { getEconomicCalendar } = require('./src/services/newsService');
 
+// Import PostgreSQL service (si DATABASE_URL est défini)
+let pgService = null;
+if (process.env.DATABASE_URL) {
+    pgService = require('./src/services/postgresService');
+}
+
 const client = new Client({
     intents: [
         GatewayIntentBits.Guilds,
@@ -27,6 +33,30 @@ const securityWatch = new SecurityWatch({
     silent: true,
     onDetection: async (detection) => {
         console.log(`🔒 [SecurityWatch] Detected ${detection.detectedType} from ${detection.username} (risk: ${detection.riskScore})`);
+        
+        // Sauvegarder dans PostgreSQL si disponible
+        if (pgService) {
+            try {
+                await pgService.saveDetection({
+                    userId: detection.userId,
+                    username: detection.username,
+                    channelId: detection.channelId,
+                    channelName: detection.channelName,
+                    guildId: detection.guildId,
+                    guildName: detection.guildName,
+                    detectedType: detection.detectedType,
+                    matchedPattern: detection.matchedPattern,
+                    matchedValue: detection.matchedValue,
+                    riskScore: detection.riskScore,
+                    context: detection.context,
+                    messageContent: detection.messageContent,
+                    messageId: detection.messageId,
+                    timestamp: new Date()
+                });
+            } catch (err) {
+                console.error('Error saving to PostgreSQL:', err.message);
+            }
+        }
     }
 });
 
@@ -61,6 +91,16 @@ client.once('ready', async () => {
     console.log(`📊 Loaded ${client.commands.size} commands.`);
     console.log(`🌐 Active in ${client.guilds.cache.size} server(s).`);
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+
+    // Initialize PostgreSQL if available
+    if (pgService) {
+        try {
+            await pgService.initializeDatabase();
+            console.log('🐘 PostgreSQL initialized');
+        } catch (error) {
+            console.error('❌ Failed to initialize PostgreSQL:', error);
+        }
+    }
 
     // Initialize SecurityWatch
     try {
@@ -123,6 +163,16 @@ client.login(process.env.DISCORD_TOKEN);
 // --- Graceful Shutdown ---
 process.on('SIGINT', async () => {
     console.log('\n🛑 Shutting down bot...');
+    
+    // Close PostgreSQL connection
+    if (pgService) {
+        try {
+            await pgService.closeConnection();
+        } catch (error) {
+            console.error('❌ Error closing PostgreSQL:', error);
+        }
+    }
+    
     try {
         await securityWatch.close();
         console.log('🔒 SecurityWatch closed');
