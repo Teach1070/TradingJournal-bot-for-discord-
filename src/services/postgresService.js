@@ -172,30 +172,35 @@ async function getStats() {
         total: 'SELECT COUNT(*) as total FROM detections',
         byType: 'SELECT detected_type, COUNT(*) as count FROM detections GROUP BY detected_type ORDER BY count DESC',
         byUser: 'SELECT username, COUNT(*) as count FROM detections GROUP BY username ORDER BY count DESC LIMIT 10',
+        uniqueUsers: 'SELECT COUNT(DISTINCT user_id) as count FROM detections',
         byRisk: `
             SELECT 
-                SUM(CASE WHEN risk_score >= 90 THEN 1 ELSE 0 END) as high_risk,
-                SUM(CASE WHEN risk_score >= 70 AND risk_score < 90 THEN 1 ELSE 0 END) as medium_risk,
-                SUM(CASE WHEN risk_score < 70 THEN 1 ELSE 0 END) as low_risk
+                SUM(CASE WHEN risk_score >= 80 THEN 1 ELSE 0 END) as high_risk,
+                SUM(CASE WHEN risk_score >= 50 AND risk_score < 80 THEN 1 ELSE 0 END) as medium_risk,
+                SUM(CASE WHEN risk_score < 50 THEN 1 ELSE 0 END) as low_risk
             FROM detections
         `,
+        today: "SELECT COUNT(*) as count FROM detections WHERE timestamp >= CURRENT_DATE",
         recent24h: "SELECT COUNT(*) as count FROM detections WHERE timestamp >= NOW() - INTERVAL '1 day'",
         recentHour: "SELECT COUNT(*) as count FROM detections WHERE timestamp >= NOW() - INTERVAL '1 hour'"
     };
 
     try {
-        const [totalResult, byTypeResult, byUserResult, byRiskResult, recent24hResult, recentHourResult] = 
+        const [totalResult, byTypeResult, byUserResult, uniqueUsersResult, byRiskResult, todayResult, recent24hResult] = 
             await Promise.all([
                 pool.query(queries.total),
                 pool.query(queries.byType),
                 pool.query(queries.byUser),
+                pool.query(queries.uniqueUsers),
                 pool.query(queries.byRisk),
-                pool.query(queries.recent24h),
-                pool.query(queries.recentHour)
+                pool.query(queries.today),
+                pool.query(queries.recent24h)
             ]);
 
         return {
             total: parseInt(totalResult.rows[0].total),
+            today: parseInt(todayResult.rows[0].count),
+            uniqueUsers: parseInt(uniqueUsersResult.rows[0].count),
             byType: byTypeResult.rows.reduce((acc, row) => {
                 acc[row.detected_type] = parseInt(row.count);
                 return acc;
@@ -209,8 +214,7 @@ async function getStats() {
                 medium: parseInt(byRiskResult.rows[0].medium_risk) || 0,
                 low: parseInt(byRiskResult.rows[0].low_risk) || 0
             },
-            recent24h: parseInt(recent24hResult.rows[0].count),
-            recentHour: parseInt(recentHourResult.rows[0].count)
+            recent24h: parseInt(recent24hResult.rows[0].count)
         };
     } catch (err) {
         console.error('Error getting stats:', err);

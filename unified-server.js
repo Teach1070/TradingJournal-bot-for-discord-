@@ -241,47 +241,12 @@ app.get('/health', (req, res) => {
     });
 });
 
-// Simple dashboard page
+// Serve static files
+app.use(express.static('public'));
+
+// Dashboard route
 app.get('/', (req, res) => {
-    res.send(`
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <title>SecurityWatch</title>
-        <style>
-            body { font-family: system-ui; max-width: 800px; margin: 50px auto; padding: 20px; background: #1a1a2e; color: #eee; }
-            .card { background: #16213e; padding: 20px; border-radius: 12px; margin: 20px 0; }
-            .online { color: #4ecca3; } .offline { color: #e74c3c; }
-            code { background: #0f3460; padding: 4px 8px; border-radius: 4px; }
-            a { color: #4ecca3; }
-        </style>
-    </head>
-    <body>
-        <h1>🔒 SecurityWatch Bot</h1>
-        <div class="card">
-            <h2>Status: <span class="${client.user ? 'online' : 'offline'}">${client.user ? '✅ Online' : '⏳ Connecting...'}</span></h2>
-            <p>Bot: ${client.user ? client.user.tag : 'Not connected'}</p>
-            <p>Database: ${pgService ? '🐘 PostgreSQL' : '⚠️ In-memory'}</p>
-            <p>Commands loaded: ${client.commands.size}</p>
-        </div>
-        <div class="card">
-            <h3>Features:</h3>
-            <ul>
-                <li>🔍 Auto-scan messages for sensitive data</li>
-                <li>📅 Daily economic calendar (00:01 Paris)</li>
-                <li>🛡️ Real-time security monitoring</li>
-            </ul>
-        </div>
-        <div class="card">
-            <h3>API:</h3>
-            <p><code>GET /api/health</code> - Status check</p>
-            <p><code>POST /api/auth/login</code> - Get JWT token</p>
-            <p><code>GET /api/detections</code> - List detections (auth required)</p>
-        </div>
-        <p><small>Discord: <a href="https://discord.com/developers/applications" target="_blank">Developer Portal</a></small></p>
-    </body>
-    </html>
-    `);
+    res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
 });
 
 app.listen(PORT, () => {
