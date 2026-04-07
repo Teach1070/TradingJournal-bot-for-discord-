@@ -263,12 +263,18 @@ app.get('/health', (req, res) => {
     });
 });
 
-// Serve static files
-app.use(express.static('public'));
+// Serve static files (with absolute path for Railway)
+const publicPath = path.join(__dirname, 'public');
+app.use(express.static(publicPath));
 
 // Dashboard route
 app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
+    const dashboardPath = path.join(__dirname, 'public', 'dashboard.html');
+    if (fs.existsSync(dashboardPath)) {
+        res.sendFile(dashboardPath);
+    } else {
+        res.status(500).send('Dashboard file not found. Path: ' + dashboardPath);
+    }
 });
 
 app.listen(PORT, () => {
