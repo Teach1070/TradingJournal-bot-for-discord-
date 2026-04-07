@@ -1,0 +1,10 @@
+[build]
+builder = "nixpacks"
+buildCommand = "cd security-watch-module && npm install && npx tsc"
+
+[deploy]
+startCommand = "node index.js"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
+healthcheckPath = "/health"
+healthcheckTimeout = 100
