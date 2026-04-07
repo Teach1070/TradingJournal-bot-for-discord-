@@ -2,6 +2,9 @@
 builder = "nixpacks"
 buildCommand = "cd security-watch-module && npm install && npx tsc"
 
+[build.env]
+NIXPACKS_PKGS = "python3 gnumake gcc"
+
 [deploy]
 startCommand = "node unified-server.js"
 restartPolicyType = "ON_FAILURE"

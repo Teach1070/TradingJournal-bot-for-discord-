@@ -190,9 +190,15 @@ client.on('messageCreate', async message => {
 
     // SecurityWatch scan
     try {
-        await securityWatch.scanMessage(message);
+        console.log(`[SCAN] Scanning message from ${message.author.username}: ${message.content.substring(0, 50)}...`);
+        const result = await securityWatch.scanMessage(message);
+        if (result.detected) {
+            console.log(`[SCAN] 🔒 DETECTED ${result.detections.length} patterns!`);
+            // Send warning to user
+            await message.reply(`⚠️ **Security Alert!** Your message contains sensitive data (${result.detections[0].detectedType}). Please delete it!`);
+        }
     } catch (error) {
-        // Silent fail
+        console.error('[SCAN] Error:', error.message);
     }
 
     // Commands
