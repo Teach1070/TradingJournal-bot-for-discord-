@@ -15,6 +15,7 @@ const jwt = require('jsonwebtoken');
 
 const { SecurityWatch } = require('./security-watch-module/dist');
 const { getEconomicCalendar } = require('./src/services/newsService');
+const { createBotInfoChannel } = require('./src/utils/botSetup');
 
 // PostgreSQL service (optional)
 let pgService = null;
@@ -122,6 +123,16 @@ client.once('ready', async () => {
         console.error('❌ SecurityWatch failed:', error.message);
     }
 
+    // Create calendar channel in all existing guilds
+    for (const guild of client.guilds.cache.values()) {
+        try {
+            await createBotInfoChannel(guild);
+            console.log(`📅 Channel created/checked for: ${guild.name}`);
+        } catch (error) {
+            console.error(`❌ Failed to create channel in ${guild.name}:`, error.message);
+        }
+    }
+
     // Schedule daily calendar at 00:01 Paris time
     cron.schedule('1 0 * * *', async () => {
         console.log('[CRON] Sending daily calendar...');
@@ -137,6 +148,17 @@ client.once('ready', async () => {
     }, { timezone: 'Europe/Paris' });
     
     console.log('[CRON] Daily calendar scheduled (00:01 Paris)');
+});
+
+// Create channel when bot joins new server
+client.on('guildCreate', async (guild) => {
+    console.log(`[NEW] Joined server: ${guild.name}`);
+    try {
+        await createBotInfoChannel(guild);
+        console.log(`📅 Channel created for new server: ${guild.name}`);
+    } catch (error) {
+        console.error(`❌ Failed to create channel in new server ${guild.name}:`, error.message);
+    }
 });
 
 client.on('messageCreate', async message => {
