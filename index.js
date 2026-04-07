@@ -63,10 +63,23 @@ const securityWatch = new SecurityWatch({
 client.commands = new Collection();
 
 // --- Command Loading ---
+// Liste des commandes à ignorer en production (nécessitent sqlite3)
+const SKIP_COMMANDS_IN_PROD = process.env.SKIP_TRADING_COMMANDS === 'true' ? [
+    'analyze.js', 'best.js', 'calendar.js', 'compare.js', 
+    'export.js', 'leaderboard.js', 'month.js', 'pnl.js', 
+    'rank.js', 'reset.js', 'stats.js', 'today.js', 'week.js', 'worst.js'
+] : [];
+
 const commandsPath = path.join(__dirname, 'src', 'commands');
 if (fs.existsSync(commandsPath)) {
     const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
     for (const file of commandFiles) {
+        // Ignorer les commandes trading si SKIP_TRADING_COMMANDS est true
+        if (SKIP_COMMANDS_IN_PROD.includes(file)) {
+            console.log(`[CMD] Skipped (trading): ${file}`);
+            continue;
+        }
+        
         const filePath = path.join(commandsPath, file);
         try {
             const command = require(filePath);
@@ -77,7 +90,8 @@ if (fs.existsSync(commandsPath)) {
                 console.warn(`[WARN] Command at ${filePath} missing "name" or "execute".`);
             }
         } catch (error) {
-            console.error(`[ERROR] Failed to load command at ${filePath}:`, error);
+            console.error(`[ERROR] Failed to load command ${file}: ${error.message}`);
+            // Continuer même si une commande échoue (ne pas bloquer le bot)
         }
     }
 } else {
@@ -158,7 +172,20 @@ client.on('messageCreate', async message => {
 });
 
 // --- Login ---
-client.login(process.env.DISCORD_TOKEN);
+const discordToken = process.env.DISCORD_TOKEN;
+if (!discordToken) {
+    console.error('❌ DISCORD_TOKEN is not set! Bot will not connect to Discord.');
+    console.error('   Please set the DISCORD_TOKEN environment variable in Railway.');
+} else {
+    client.login(discordToken).catch(error => {
+        console.error('❌ Failed to login to Discord:', error.message);
+        if (error.message.includes('invalid token')) {
+            console.error('   The DISCORD_TOKEN appears to be invalid.');
+            console.error('   Please verify your bot token in the Discord Developer Portal.');
+        }
+        // Ne pas faire crasher l'application - le healthcheck serveur continue de tourner
+    });
+}
 
 // --- Health Check Server (for Railway) ---
 const http = require('http');
