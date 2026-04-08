@@ -17,14 +17,19 @@ const { SecurityWatch } = require('./security-watch-module/dist');
 const { getEconomicCalendar } = require('./src/services/newsService');
 const { createBotInfoChannel } = require('./src/utils/botSetup');
 
-// PostgreSQL service (optional)
+// PostgreSQL service (optional) - only if DATABASE_URL is a valid postgresql:// URL
 let pgService = null;
-if (process.env.DATABASE_URL) {
+const dbUrl = process.env.DATABASE_URL;
+if (dbUrl && dbUrl.startsWith('postgresql://')) {
     try {
         pgService = require('./src/services/postgresService');
+        console.log('🐘 PostgreSQL module loaded');
     } catch (e) {
         console.warn('PostgreSQL module not available:', e.message);
+        pgService = null;
     }
+} else if (dbUrl) {
+    console.log('ℹ️ DATABASE_URL is set but not a valid postgresql:// URL, using memory storage');
 }
 
 // In-memory storage for detections (when no PostgreSQL)
