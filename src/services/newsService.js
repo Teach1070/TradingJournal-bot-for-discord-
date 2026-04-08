@@ -129,10 +129,14 @@ async function fetchWeeklyEvents(url, attempt = 1) {
             const eventTimeStr = extractValue(event.time);
             const eventDateTime = parseEventDateTime(dateStr, eventTimeStr);
             
-            // Debug logging for high impact events without datetime
+            // Debug logging for high impact events
             const impact = (extractValue(event.impact) || 'Low').toLowerCase();
-            if ((impact === 'high' || impact === 'medium') && !eventDateTime) {
-                console.log(`[XML PARSE] High/Medium event without datetime: "${extractValue(event.title)}" - date:"${dateStr}" time:"${eventTimeStr}"`);
+            if (impact === 'high' || impact === 'medium') {
+                if (!eventDateTime) {
+                    console.log(`[XML PARSE] ❌ High/Medium event WITHOUT datetime: "${extractValue(event.title)}" - date:"${dateStr}" time:"${eventTimeStr}"`);
+                } else {
+                    console.log(`[XML PARSE] ✅ High/Medium event WITH datetime: "${extractValue(event.title)}" - ${eventDateTime.toUTC().toISO()}`);
+                }
             }
 
             return {
