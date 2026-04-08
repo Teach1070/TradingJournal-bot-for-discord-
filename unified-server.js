@@ -170,11 +170,7 @@ client.once('ready', async () => {
         console.log('[CRON] Sending daily calendar...');
         remindedEvents.clear(); // Clear reminded events at start of new day
         try {
-            const embed = await getEconomicCalendar(DateTime.now());
-            for (const guild of client.guilds.cache.values()) {
-                const ch = guild.channels.cache.find(c => c.name === 'trading-calender' && c.type === ChannelType.GuildText);
-                if (ch) await ch.send({ embeds: [embed] });
-            }
+            await postDailyCalendarToAllGuilds();
         } catch (e) {
             console.error('[CRON] Calendar error:', e.message);
         }
@@ -451,6 +447,90 @@ function formatEventTime(event) {
             .toFormat('HH:mm');
     }
     return event.time || 'All Day';
+}
+
+// ========== DAILY CALENDAR POST ==========
+
+async function postDailyCalendarToAllGuilds() {
+    try {
+        const events = await getEconomicCalendar();
+
+        if (!events || events.length === 0) {
+            console.log('[CRON] No economic events for today.');
+            return;
+        }
+
+        const today = new Date();
+        const todayStr = today.toLocaleDateString('en-CA');
+
+        // Filter high and medium impact events for @everyone mention
+        const importantEvents = events.filter(e => e.impact === 'high' || e.impact === 'medium');
+        const mentionEveryone = importantEvents.length > 0;
+
+        // Build embed
+        const embed = new EmbedBuilder()
+            .setColor('#FF6600')
+            .setTitle(`📅 Economic Calendar - ${todayStr}`)
+            .setURL(`https://www.forexfactory.com/calendar?day=${today.toLocaleDateString('en-US', { month: 'short' }).toLowerCase()}${today.getDate()}.${today.getFullYear()}`)
+            .setDescription('Key economic events for today (times in Paris timezone).\n🔴 High | 🟠 Medium | 🟡 Low')
+            .setTimestamp()
+            .setFooter({ text: 'Data from forexfactory.com' });
+
+        let description = '';
+        let lastTime = '';
+
+        events.forEach(event => {
+            const timeLabel = formatEventTime(event);
+            if (timeLabel !== lastTime) {
+                lastTime = timeLabel;
+                if (description !== '') description += '\n';
+                description += `**🕒 ${timeLabel}**\n`;
+            }
+
+            const flag = getFlagEmoji(event.country);
+            const impactEmoji = formatImpact(event.impact);
+            const impactLabel = event.impact === 'high' ? 'High' : event.impact === 'medium' ? 'Medium' : 'Low';
+            const eventName = event.url ? `[${event.event}](${event.url})` : event.event;
+
+            description += `${impactEmoji} ${flag} ${eventName} (${impactLabel})\n`;
+
+            const details = [];
+            if (event.actual) details.push(`Actual: \`${event.actual}\``);
+            if (event.estimate) details.push(`Forecast: \`${event.estimate}\``);
+            if (event.prev) details.push(`Previous: \`${event.prev}\``);
+            if (details.length) {
+                description += `> ${details.join(' | ')}\n`;
+            }
+        });
+
+        if (description.length > 4096) {
+            description = description.substring(0, 4090) + '...';
+        }
+
+        embed.setDescription(description || 'No events to display.');
+
+        // Post to all guilds' trading-calender channels
+        for (const guild of client.guilds.cache.values()) {
+            const calendarChannel = guild.channels.cache.find(
+                c => c.name === 'trading-calender' && c.type === ChannelType.GuildText
+            );
+
+            if (calendarChannel) {
+                try {
+                    const content = mentionEveryone ? '@everyone 📢 Important economic events today!' : '';
+                    await calendarChannel.send({ content, embeds: [embed] });
+                    console.log(`[CRON] Posted calendar to #trading-calender in ${guild.name}`);
+                } catch (error) {
+                    console.error(`[CRON] Failed to post calendar in ${guild.name}:`, error.message);
+                }
+            } else {
+                console.warn(`[CRON] No #trading-calender channel found in ${guild.name}`);
+            }
+        }
+
+    } catch (error) {
+        console.error('[CRON] Error posting daily calendar:', error);
+    }
 }
 
 // ========== HISTORICAL MESSAGE SCANNER ==========
