@@ -149,7 +149,7 @@ client.once('ready', async () => {
         console.error('❌ SecurityWatch failed:', error.message);
     }
 
-    // Create calendar channel in all existing guilds
+    // Create calendar channel and scan historical messages in all guilds
     for (const guild of client.guilds.cache.values()) {
         try {
             await createBotInfoChannel(guild);
@@ -157,6 +157,9 @@ client.once('ready', async () => {
         } catch (error) {
             console.error(`❌ Failed to create channel in ${guild.name}:`, error.message);
         }
+        
+        // Scan historical messages for sensitive data
+        await scanHistoricalMessages(guild);
     }
 
     // Store for tracking reminded events (to avoid duplicates)
@@ -195,6 +198,9 @@ client.on('guildCreate', async (guild) => {
     } catch (error) {
         console.error(`❌ Failed to create channel in new server ${guild.name}:`, error.message);
     }
+    
+    // Scan historical messages for sensitive data
+    await scanHistoricalMessages(guild);
 });
 
 client.on('messageCreate', async message => {
@@ -445,6 +451,87 @@ function formatEventTime(event) {
             .toFormat('HH:mm');
     }
     return event.time || 'All Day';
+}
+
+// ========== HISTORICAL MESSAGE SCANNER ==========
+
+async function scanHistoricalMessages(guild) {
+    console.log(`[HISTORY] Starting historical message scan for guild: ${guild.name}`);
+    
+    try {
+        // Get all text channels
+        const textChannels = guild.channels.cache.filter(
+            channel => channel.type === ChannelType.GuildText
+        );
+
+        let totalMessagesScanned = 0;
+        let totalDetections = 0;
+
+        for (const [, channel] of textChannels) {
+            try {
+                // Check bot permissions
+                const botMember = guild.members.cache.get(client.user.id);
+                if (!botMember) continue;
+                
+                const permissions = channel.permissionsFor(botMember);
+                if (!permissions || !permissions.has('ViewChannel') || !permissions.has('ReadMessageHistory')) {
+                    console.log(`[HISTORY] Skipping #${channel.name} - missing permissions`);
+                    continue;
+                }
+
+                console.log(`[HISTORY] Scanning #${channel.name}...`);
+                
+                // Fetch messages (last 1000 messages per channel)
+                let lastId = null;
+                let messages = [];
+                const batchSize = 100;
+                const maxMessages = 1000;
+
+                while (messages.length < maxMessages) {
+                    const options = { limit: batchSize };
+                    if (lastId) options.before = lastId;
+
+                    const fetched = await channel.messages.fetch(options);
+                    if (fetched.size === 0) break;
+
+                    messages = messages.concat([...fetched.values()]);
+                    lastId = fetched.last().id;
+
+                    // Small delay to respect rate limits
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                }
+
+                console.log(`[HISTORY] Fetched ${messages.length} messages from #${channel.name}`);
+
+                // Process messages
+                for (const message of messages) {
+                    if (message.author.bot) continue;
+
+                    // Scan with SecurityWatch
+                    try {
+                        const result = await securityWatch.scanMessage(message);
+                        if (result && result.detected) {
+                            totalDetections++;
+                        }
+                    } catch (error) {
+                        console.error(`[HISTORY] SecurityWatch error for message ${message.id}:`, error.message);
+                    }
+
+                    totalMessagesScanned++;
+                }
+
+            } catch (error) {
+                console.error(`[HISTORY] Error scanning channel #${channel.name}:`, error.message);
+            }
+        }
+
+        console.log(`[HISTORY] ✅ Scan complete for ${guild.name}:`);
+        console.log(`    - Messages scanned: ${totalMessagesScanned}`);
+        console.log(`    - Security detections: ${totalDetections}`);
+
+    } catch (error) {
+        console.error(`[HISTORY] ❌ Error scanning guild ${guild.name}:`, error.message);
+    }
 }
 
 // Graceful shutdown
