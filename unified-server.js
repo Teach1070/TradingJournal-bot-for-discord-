@@ -364,27 +364,47 @@ app.listen(PORT, () => {
 async function checkUpcomingEvents(remindedEvents) {
     try {
         const events = await getEconomicCalendar();
-        if (!events || events.length === 0) return;
+        if (!events || events.length === 0) {
+            console.log('[REMINDER] No events found for today');
+            return;
+        }
 
         const now = DateTime.now().setZone('Europe/Paris');
+        console.log(`[REMINDER] Checking ${events.length} events at ${now.toFormat('HH:mm:ss')}`);
 
+        let highMediumCount = 0;
         for (const event of events) {
             // Only check high/medium impact events
             if (event.impact !== 'high' && event.impact !== 'medium') continue;
-            if (!event.eventDateTimeUtc) continue;
+            highMediumCount++;
+            
+            if (!event.eventDateTimeUtc) {
+                console.log(`[REMINDER] Event "${event.event}" has no datetime`);
+                continue;
+            }
 
             const eventTime = DateTime.fromISO(event.eventDateTimeUtc, { zone: 'utc' }).setZone('Europe/Paris');
             const timeDiff = eventTime.toMillis() - now.toMillis();
+            const minutesAway = Math.round(timeDiff / 60000);
+
+            console.log(`[REMINDER] "${event.event}" - ${minutesAway} min away at ${eventTime.toFormat('HH:mm')}`);
 
             // Check if event is between 4-5 minutes away (to avoid double reminders)
             if (timeDiff > 4 * 60 * 1000 && timeDiff <= 5 * 60 * 1000) {
                 const eventKey = `${event.date}-${event.time}-${event.event}`;
                 
                 if (!remindedEvents.has(eventKey)) {
+                    console.log(`[REMINDER] 🔴 Sending reminder for "${event.event}"!`);
                     remindedEvents.add(eventKey);
                     await sendEventReminder(event);
+                } else {
+                    console.log(`[REMINDER] Already reminded for "${event.event}"`);
                 }
             }
+        }
+        
+        if (highMediumCount === 0) {
+            console.log('[REMINDER] No high/medium impact events today');
         }
     } catch (error) {
         console.error('[REMINDER] Error checking upcoming events:', error.message);
