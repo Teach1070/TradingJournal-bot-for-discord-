@@ -48,31 +48,39 @@ function formatEventTime(event) {
 
 module.exports = {
     name: 'economic',
-    description: 'Displays the economic calendar by scraping Forex Factory.',
+    description: 'Displays the economic calendar or posts it to all servers. Usage: !economic or !economic post',
     async execute(message, args) {
         try {
-            const waitingMessage = await message.channel.send('🔍 Scraping Forex Factory for economic events, please wait...');
+            // Check if user wants to post to all servers (admin only)
+            const isAdmin = message.member.permissions.has('Administrator');
+            const postToAll = args[0] === 'post' && isAdmin;
+
+            const waitingMessage = await message.channel.send('🔍 Fetching economic calendar...');
 
             const events = await getEconomicCalendar();
 
             if (events === null) {
-                return waitingMessage.edit('❌ Could not scrape data from Forex Factory. The site might be down or its structure has changed.');
+                return waitingMessage.edit('❌ Could not fetch data from Forex Factory.');
             }
 
             if (events.length === 0) {
-                return waitingMessage.edit('✅ No economic events found on Forex Factory for today.');
+                return waitingMessage.edit('✅ No economic events found for today.');
             }
 
             const today = new Date();
-            const todayStr = today.toLocaleDateString('en-CA'); // YYYY-MM-DD format
+            const todayStr = today.toLocaleDateString('en-CA');
+
+            // Filter high/medium for @everyone mention
+            const importantEvents = events.filter(e => e.impact === 'high' || e.impact === 'medium');
+            const mentionEveryone = importantEvents.length > 0;
 
             const embed = new EmbedBuilder()
-                .setColor('#FF6600') // Forex Factory orange
+                .setColor('#FF6600')
                 .setTitle(`📅 Economic Calendar - ${todayStr}`)
                 .setURL(getForexFactoryUrl(today))
-                .setDescription('Key economic events for today (times converted to Paris timezone).')
+                .setDescription('Key economic events for today (times in Paris timezone).\n🔴 High | 🟠 Medium | 🟡 Low')
                 .setTimestamp()
-                .setFooter({ text: 'Data scraped from forexfactory.com' });
+                .setFooter({ text: 'Data from forexfactory.com' });
 
             let description = '';
             let lastTime = '';
@@ -101,14 +109,40 @@ module.exports = {
                 }
             });
 
-            // Discord has a limit on embed description length
             if (description.length > 4096) {
                 description = description.substring(0, 4090) + '...';
             }
             
             embed.setDescription(description || 'No events to display.');
 
-            await waitingMessage.edit({ content: ' ', embeds: [embed] });
+            // If admin wants to post to all servers
+            if (postToAll) {
+                const { client } = message;
+                let postedCount = 0;
+                let errorCount = 0;
+
+                for (const guild of client.guilds.cache.values()) {
+                    const calendarChannel = guild.channels.cache.find(
+                        c => c.name === 'trading-calender' && c.type === 0
+                    );
+
+                    if (calendarChannel) {
+                        try {
+                            const content = mentionEveryone ? '@everyone 📢 Economic calendar update!' : '';
+                            await calendarChannel.send({ content, embeds: [embed] });
+                            postedCount++;
+                        } catch (error) {
+                            console.error(`Failed to post in ${guild.name}:`, error.message);
+                            errorCount++;
+                        }
+                    }
+                }
+
+                await waitingMessage.edit(`✅ Calendar posted to ${postedCount} servers${errorCount > 0 ? ` (${errorCount} errors)` : ''}!`);
+            } else {
+                // Just show in current channel
+                await waitingMessage.edit({ content: mentionEveryone ? '@everyone 📢 Economic events today!' : ' ', embeds: [embed] });
+            }
 
         } catch (error) {
             console.error('Error executing economic command:', error);
