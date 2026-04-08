@@ -370,16 +370,22 @@ async function checkUpcomingEvents(remindedEvents) {
         }
 
         const now = DateTime.now().setZone('Europe/Paris');
-        console.log(`[REMINDER] Checking ${events.length} events at ${now.toFormat('HH:mm:ss')}`);
+        console.log(`[REMINDER] ===== CHECKING at ${now.toFormat('HH:mm:ss')} =====`);
+        console.log(`[REMINDER] Total events today: ${events.length}`);
 
-        let highMediumCount = 0;
-        for (const event of events) {
-            // Only check high/medium impact events
-            if (event.impact !== 'high' && event.impact !== 'medium') continue;
-            highMediumCount++;
-            
+        // Count high/medium events
+        const highMediumEvents = events.filter(e => e.impact === 'high' || e.impact === 'medium');
+        console.log(`[REMINDER] High/Medium impact events: ${highMediumEvents.length}`);
+        
+        // Show all high/medium events with their times
+        highMediumEvents.forEach(event => {
+            const hasTime = event.eventDateTimeUtc ? '✓' : '✗';
+            console.log(`[REMINDER]   - "${event.event}" (${event.impact}) - Has time: ${hasTime}`);
+        });
+
+        for (const event of highMediumEvents) {
             if (!event.eventDateTimeUtc) {
-                console.log(`[REMINDER] Event "${event.event}" has no datetime`);
+                console.log(`[REMINDER] ⚠️ "${event.event}" has no datetime - skipping`);
                 continue;
             }
 
@@ -387,24 +393,20 @@ async function checkUpcomingEvents(remindedEvents) {
             const timeDiff = eventTime.toMillis() - now.toMillis();
             const minutesAway = Math.round(timeDiff / 60000);
 
-            console.log(`[REMINDER] "${event.event}" - ${minutesAway} min away at ${eventTime.toFormat('HH:mm')}`);
+            console.log(`[REMINDER] ⏰ "${event.event}" - ${minutesAway} min away (target: 4-5 min)`);
 
             // Check if event is between 4-5 minutes away (to avoid double reminders)
             if (timeDiff > 4 * 60 * 1000 && timeDiff <= 5 * 60 * 1000) {
                 const eventKey = `${event.date}-${event.time}-${event.event}`;
                 
                 if (!remindedEvents.has(eventKey)) {
-                    console.log(`[REMINDER] 🔴 Sending reminder for "${event.event}"!`);
+                    console.log(`[REMINDER] 🔴 SENDING REMINDER for "${event.event}"!`);
                     remindedEvents.add(eventKey);
                     await sendEventReminder(event);
                 } else {
                     console.log(`[REMINDER] Already reminded for "${event.event}"`);
                 }
             }
-        }
-        
-        if (highMediumCount === 0) {
-            console.log('[REMINDER] No high/medium impact events today');
         }
     } catch (error) {
         console.error('[REMINDER] Error checking upcoming events:', error.message);
