@@ -377,12 +377,12 @@ async function checkUpcomingEvents(remindedEvents) {
         console.log(`[REMINDER] ===== CHECKING at ${now.toFormat('HH:mm:ss')} =====`);
         console.log(`[REMINDER] Total events today: ${events.length}`);
 
-        // Count high/medium events
+        // Count high/medium events (for reminders)
         const highMediumEvents = events.filter(e => e.impact === 'high' || e.impact === 'medium');
         console.log(`[REMINDER] High/Medium impact events: ${highMediumEvents.length}`);
         
-        // Show all high/medium events with their times
-        highMediumEvents.forEach(event => {
+        // Show all events with their times for debugging
+        events.forEach(event => {
             const hasTime = event.eventDateTimeUtc ? '✓' : '✗';
             console.log(`[REMINDER]   - "${event.event}" (${event.impact}) - Time: "${event.time}" - Has time: ${hasTime}`);
         });
