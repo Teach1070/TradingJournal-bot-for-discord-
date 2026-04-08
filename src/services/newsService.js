@@ -40,27 +40,38 @@ function sanitizeTimeLabel(rawTime) {
         const hours = parseInt(twentyFourHourMatch[1], 10);
         const minutes = twentyFourHourMatch[2];
         // Convert to 12h format for parsing
+        let result;
         if (hours < 12) {
-            return `${hours}:${minutes}am`;
+            result = `${hours}:${minutes}am`;
         } else if (hours === 12) {
-            return `12:${minutes}pm`;
+            result = `12:${minutes}pm`;
         } else {
-            return `${hours - 12}:${minutes}pm`;
+            result = `${hours - 12}:${minutes}pm`;
         }
+        console.log(`[TIME PARSE] Converted "${rawTime}" to "${result}"`);
+        return result;
     }
     
     // Standard 12h format cleanup
-    return lower
+    const result = lower
         .replace(/\./g, '')
         .replace(/\s+/g, '')
         .replace(/([ap])m$/, '$1m')
         .toUpperCase();
+    if (result !== lower.toUpperCase()) {
+        console.log(`[TIME PARSE] Cleaned "${rawTime}" to "${result}"`);
+    }
+    return result;
 }
 
 function parseEventDateTime(dateStr, timeStr) {
     const sanitized = sanitizeTimeLabel(timeStr);
-    if (!dateStr || !sanitized) return null;
+    if (!dateStr || !sanitized) {
+        console.log(`[DATETIME PARSE] Missing data: dateStr="${dateStr}" sanitized="${sanitized}"`);
+        return null;
+    }
     const sourceZone = 'UTC';
+    const fullString = `${dateStr} ${sanitized}`;
     
     // Try multiple time formats
     const formats = [
@@ -71,10 +82,14 @@ function parseEventDateTime(dateStr, timeStr) {
     ];
     
     for (const fmt of formats) {
-        const dt = DateTime.fromFormat(`${dateStr} ${sanitized}`, fmt, { zone: sourceZone });
-        if (dt.isValid) return dt;
+        const dt = DateTime.fromFormat(fullString, fmt, { zone: sourceZone });
+        if (dt.isValid) {
+            console.log(`[DATETIME PARSE] Success: "${fullString}" with format "${fmt}"`);
+            return dt;
+        }
     }
     
+    console.log(`[DATETIME PARSE] Failed to parse: "${fullString}" with any format`);
     return null;
 }
 
@@ -109,13 +124,19 @@ async function fetchWeeklyEvents(url, attempt = 1) {
             const isoDate = eventDate ? formatDateKey(eventDate) : null;
             const eventTimeStr = extractValue(event.time);
             const eventDateTime = parseEventDateTime(dateStr, eventTimeStr);
+            
+            // Debug logging for high impact events without datetime
+            const impact = (extractValue(event.impact) || 'Low').toLowerCase();
+            if ((impact === 'high' || impact === 'medium') && !eventDateTime) {
+                console.log(`[XML PARSE] High/Medium event without datetime: "${extractValue(event.title)}" - date:"${dateStr}" time:"${eventTimeStr}"`);
+            }
 
             return {
                 date: isoDate,
                 rawDate: dateStr || '',
                 time: eventTimeStr || 'All Day',
                 country: extractValue(event.country) || 'ALL',
-                impact: (extractValue(event.impact) || 'Low').toLowerCase(),
+                impact: impact,
                 event: extractValue(event.title) || 'Unknown event',
                 actual: extractValue(event.actual),
                 estimate: extractValue(event.forecast),
