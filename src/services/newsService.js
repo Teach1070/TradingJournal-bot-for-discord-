@@ -193,6 +193,13 @@ async function getEconomicCalendar(targetDate = new Date(), fetcher = fetchWeekl
 
         const filteredEvents = combinedEvents.filter(event => event.date === todayKey);
         console.log(`[XML FEED] Retrieved ${combinedEvents.length} total events, ${filteredEvents.length} for ${todayKey}.`);
+        
+        // Debug: check if filtered events have datetime
+        const highMediumEvents = filteredEvents.filter(e => e.impact === 'high' || e.impact === 'medium');
+        highMediumEvents.forEach(event => {
+            console.log(`[XML FEED] Filtered event: "${event.event}" - has datetime: ${event.eventDateTimeUtc ? 'YES' : 'NO'}`);
+        });
+        
         calendarCache.set(todayKey, { events: filteredEvents, fetchedAt: Date.now() });
         return filteredEvents;
     } catch (error) {
