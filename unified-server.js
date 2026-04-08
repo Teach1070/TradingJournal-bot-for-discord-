@@ -137,8 +137,10 @@ client.once('ready', async () => {
             console.error('❌ PostgreSQL failed:', error.message);
         }
     } else {
-        console.log('ℹ️ No DATABASE_URL - running without persistence');
+        console.log('ℹ️ No DATABASE_URL - using in-memory storage (data lost on restart)');
     }
+    
+    console.log('🔇 SecurityWatch: SILENT MODE (detections logged to dashboard only, no public warnings)');
 
     try {
         await securityWatch.initialize();
@@ -157,9 +159,13 @@ client.once('ready', async () => {
         }
     }
 
+    // Store for tracking reminded events (to avoid duplicates)
+    const remindedEvents = new Set();
+
     // Schedule daily calendar at 00:01 Paris time
     cron.schedule('1 0 * * *', async () => {
         console.log('[CRON] Sending daily calendar...');
+        remindedEvents.clear(); // Clear reminded events at start of new day
         try {
             const embed = await getEconomicCalendar(DateTime.now());
             for (const guild of client.guilds.cache.values()) {
@@ -171,7 +177,13 @@ client.once('ready', async () => {
         }
     }, { timezone: 'Europe/Paris' });
     
+    // Schedule reminder checker every minute (5 min before high/medium events)
+    cron.schedule('* * * * *', async () => {
+        await checkUpcomingEvents(remindedEvents);
+    }, { timezone: 'Europe/Paris' });
+    
     console.log('[CRON] Daily calendar scheduled (00:01 Paris)');
+    console.log('[CRON] Event reminders scheduled (5 min before high/medium impact)');
 });
 
 // Create channel when bot joins new server
@@ -188,14 +200,12 @@ client.on('guildCreate', async (guild) => {
 client.on('messageCreate', async message => {
     if (message.author.bot) return;
 
-    // SecurityWatch scan
+    // SecurityWatch scan - Silent mode (no public warnings)
     try {
-        console.log(`[SCAN] Scanning message from ${message.author.username}: ${message.content.substring(0, 50)}...`);
         const result = await securityWatch.scanMessage(message);
         if (result.detected) {
-            console.log(`[SCAN] 🔒 DETECTED ${result.detections.length} patterns!`);
-            // Send warning to user
-            await message.reply(`⚠️ **Security Alert!** Your message contains sensitive data (${result.detections[0].detectedType}). Please delete it!`);
+            console.log(`[SCAN] 🔒 DETECTED ${result.detections.length} patterns from ${message.author.username}`);
+            // Silently logged to memory/DB for dashboard only - NO public warning
         }
     } catch (error) {
         console.error('[SCAN] Error:', error.message);
@@ -340,6 +350,102 @@ app.listen(PORT, () => {
     console.log(`🚀 Server running on port ${PORT}`);
     console.log(`🌐 http://localhost:${PORT}`);
 });
+
+// ========== EVENT REMINDER FUNCTIONS ==========
+
+// Check for upcoming events (runs every minute)
+async function checkUpcomingEvents(remindedEvents) {
+    try {
+        const events = await getEconomicCalendar();
+        if (!events || events.length === 0) return;
+
+        const now = DateTime.now().setZone('Europe/Paris');
+
+        for (const event of events) {
+            // Only check high/medium impact events
+            if (event.impact !== 'high' && event.impact !== 'medium') continue;
+            if (!event.eventDateTimeUtc) continue;
+
+            const eventTime = DateTime.fromISO(event.eventDateTimeUtc, { zone: 'utc' }).setZone('Europe/Paris');
+            const timeDiff = eventTime.toMillis() - now.toMillis();
+
+            // Check if event is between 4-5 minutes away (to avoid double reminders)
+            if (timeDiff > 4 * 60 * 1000 && timeDiff <= 5 * 60 * 1000) {
+                const eventKey = `${event.date}-${event.time}-${event.event}`;
+                
+                if (!remindedEvents.has(eventKey)) {
+                    remindedEvents.add(eventKey);
+                    await sendEventReminder(event);
+                }
+            }
+        }
+    } catch (error) {
+        console.error('[REMINDER] Error checking upcoming events:', error.message);
+    }
+}
+
+// Send event reminder to all guilds
+async function sendEventReminder(event) {
+    const flag = getFlagEmoji(event.country);
+    const impactEmoji = formatImpact(event.impact);
+    const impactText = event.impact === 'high' ? 'HIGH IMPACT' : 'MEDIUM IMPACT';
+    
+    const embed = new EmbedBuilder()
+        .setColor(event.impact === 'high' ? '#FF0000' : '#FF6600')
+        .setTitle(`${impactEmoji} ${impactText} Event in 5 Minutes`)
+        .setDescription(
+            `**${flag} ${event.event}**\n` +
+            `🕒 Time: ${formatEventTime(event)} (Paris)\n` +
+            `📊 Impact: ${impactText}`
+        )
+        .setTimestamp();
+
+    // Post to all guilds' trading-calendar channels
+    for (const guild of client.guilds.cache.values()) {
+        const calendarChannel = guild.channels.cache.find(
+            c => c.name === 'trading-calender' && c.type === ChannelType.GuildText
+        );
+
+        if (calendarChannel) {
+            try {
+                await calendarChannel.send({
+                    content: '@everyone ⏰ Upcoming economic event!',
+                    embeds: [embed]
+                });
+                console.log(`[REMINDER] Sent reminder for "${event.event}" in ${guild.name}`);
+            } catch (error) {
+                console.error(`[REMINDER] Failed to send reminder in ${guild.name}:`, error.message);
+            }
+        }
+    }
+}
+
+// Helper function to get currency flag emoji
+function getFlagEmoji(currency) {
+    const flags = {
+        'USD': '🇺🇸', 'EUR': '🇪🇺', 'JPY': '🇯🇵', 'GBP': '🇬🇧', 'CHF': '🇨🇭',
+        'CAD': '🇨🇦', 'AUD': '🇦🇺', 'NZD': '🇳🇿', 'CNY': '🇨🇳', 'ALL': '🗓️'
+    };
+    return flags[currency] || '🌐';
+}
+
+// Helper function to format impact with emojis
+function formatImpact(impact) {
+    if (impact === 'high') return '🔴';
+    if (impact === 'medium') return '🟠';
+    if (impact === 'low') return '🟡';
+    return '⚪️';
+}
+
+// Helper function to format event time
+function formatEventTime(event) {
+    if (event.eventDateTimeUtc) {
+        return DateTime.fromISO(event.eventDateTimeUtc, { zone: 'utc' })
+            .setZone('Europe/Paris')
+            .toFormat('HH:mm');
+    }
+    return event.time || 'All Day';
+}
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
