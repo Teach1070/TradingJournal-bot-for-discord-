@@ -28,9 +28,16 @@ function parseFeedDate(dateStr) {
 }
 
 function sanitizeTimeLabel(rawTime) {
-    if (!rawTime) return null;
-    const lower = rawTime.trim().toLowerCase();
-    if (lower === 'all day' || lower === 'tentative' || lower === '') return null;
+    if (!rawTime) {
+        console.log(`[TIME PARSE] rawTime is null/undefined`);
+        return null;
+    }
+    const trimmed = rawTime.trim();
+    const lower = trimmed.toLowerCase();
+    if (lower === 'all day' || lower === 'tentative' || lower === '') {
+        console.log(`[TIME PARSE] "${rawTime}" is all day/tentative/empty`);
+        return null;
+    }
     if (lower === 'midnight') return '12:00am';
     if (lower === 'noon') return '12:00pm';
     
@@ -52,15 +59,12 @@ function sanitizeTimeLabel(rawTime) {
         return result;
     }
     
-    // Standard 12h format cleanup
-    const result = lower
+    // Standard 12h format cleanup - handle "2:00am" -> "2:00AM"
+    const result = trimmed
         .replace(/\./g, '')
         .replace(/\s+/g, '')
-        .replace(/([ap])m$/, '$1m')
         .toUpperCase();
-    if (result !== lower.toUpperCase()) {
-        console.log(`[TIME PARSE] Cleaned "${rawTime}" to "${result}"`);
-    }
+    console.log(`[TIME PARSE] Formatted "${rawTime}" to "${result}"`);
     return result;
 }
 

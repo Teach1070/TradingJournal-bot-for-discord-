@@ -14,8 +14,12 @@ const cors = require('cors');
 const jwt = require('jsonwebtoken');
 
 const { SecurityWatch } = require('./security-watch-module/dist');
-const { getEconomicCalendar } = require('./src/services/newsService');
+const { getEconomicCalendar, clearCalendarCache } = require('./src/services/newsService');
 const { createBotInfoChannel } = require('./src/utils/botSetup');
+
+// Clear cache on startup to ensure fresh data
+clearCalendarCache();
+console.log('[CACHE] Calendar cache cleared on startup');
 
 // PostgreSQL service (optional) - only if DATABASE_URL is a valid postgresql:// URL
 let pgService = null;
