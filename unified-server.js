@@ -377,9 +377,9 @@ async function checkUpcomingEvents(remindedEvents) {
         console.log(`[REMINDER] ===== CHECKING at ${now.toFormat('HH:mm:ss')} =====`);
         console.log(`[REMINDER] Total events today: ${events.length}`);
 
-        // Count high/medium events (for reminders)
-        const highMediumEvents = events.filter(e => e.impact === 'high' || e.impact === 'medium');
-        console.log(`[REMINDER] High/Medium impact events: ${highMediumEvents.length}`);
+        // Count high/medium/low events (for reminders) - INCLUDING LOW FOR TEST
+        const highMediumEvents = events.filter(e => e.impact === 'high' || e.impact === 'medium' || e.impact === 'low');
+        console.log(`[REMINDER] High/Medium/Low impact events: ${highMediumEvents.length}`);
         
         // Show all events with their times for debugging
         events.forEach(event => {
@@ -421,10 +421,10 @@ async function checkUpcomingEvents(remindedEvents) {
 async function sendEventReminder(event) {
     const flag = getFlagEmoji(event.country);
     const impactEmoji = formatImpact(event.impact);
-    const impactText = event.impact === 'high' ? 'HIGH IMPACT' : 'MEDIUM IMPACT';
+    const impactText = event.impact === 'high' ? 'HIGH IMPACT' : event.impact === 'medium' ? 'MEDIUM IMPACT' : 'LOW IMPACT';
     
     const embed = new EmbedBuilder()
-        .setColor(event.impact === 'high' ? '#FF0000' : '#FF6600')
+        .setColor(event.impact === 'high' ? '#FF0000' : event.impact === 'medium' ? '#FF6600' : '#2ecc71')
         .setTitle(`${impactEmoji} ${impactText} Event in 5 Minutes`)
         .setDescription(
             `**${flag} ${event.event}**\n` +
