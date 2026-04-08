@@ -33,6 +33,23 @@ function sanitizeTimeLabel(rawTime) {
     if (lower === 'all day' || lower === 'tentative' || lower === '') return null;
     if (lower === 'midnight') return '12:00am';
     if (lower === 'noon') return '12:00pm';
+    
+    // Handle 24h format (e.g., "19:00" or "19:00:00")
+    const twentyFourHourMatch = lower.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (twentyFourHourMatch) {
+        const hours = parseInt(twentyFourHourMatch[1], 10);
+        const minutes = twentyFourHourMatch[2];
+        // Convert to 12h format for parsing
+        if (hours < 12) {
+            return `${hours}:${minutes}am`;
+        } else if (hours === 12) {
+            return `12:${minutes}pm`;
+        } else {
+            return `${hours - 12}:${minutes}pm`;
+        }
+    }
+    
+    // Standard 12h format cleanup
     return lower
         .replace(/\./g, '')
         .replace(/\s+/g, '')
@@ -44,9 +61,21 @@ function parseEventDateTime(dateStr, timeStr) {
     const sanitized = sanitizeTimeLabel(timeStr);
     if (!dateStr || !sanitized) return null;
     const sourceZone = 'UTC';
-    const dt = DateTime.fromFormat(`${dateStr} ${sanitized}`, 'MM-dd-yyyy h:mma', { zone: sourceZone });
-    if (!dt.isValid) return null;
-    return dt;
+    
+    // Try multiple time formats
+    const formats = [
+        'MM-dd-yyyy h:mma',   // 7:00PM
+        'MM-dd-yyyy ha',      // 7PM
+        'MM-dd-yyyy H:mm',    // 19:00 (24h format)
+        'MM-dd-yyyy HH:mm',   // 19:00 (24h with leading zero)
+    ];
+    
+    for (const fmt of formats) {
+        const dt = DateTime.fromFormat(`${dateStr} ${sanitized}`, fmt, { zone: sourceZone });
+        if (dt.isValid) return dt;
+    }
+    
+    return null;
 }
 
 function extractValue(node) {

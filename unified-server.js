@@ -380,7 +380,7 @@ async function checkUpcomingEvents(remindedEvents) {
         // Show all high/medium events with their times
         highMediumEvents.forEach(event => {
             const hasTime = event.eventDateTimeUtc ? '✓' : '✗';
-            console.log(`[REMINDER]   - "${event.event}" (${event.impact}) - Has time: ${hasTime}`);
+            console.log(`[REMINDER]   - "${event.event}" (${event.impact}) - Time: "${event.time}" - Has time: ${hasTime}`);
         });
 
         for (const event of highMediumEvents) {
