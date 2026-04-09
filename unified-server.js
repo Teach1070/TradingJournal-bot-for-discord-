@@ -367,13 +367,14 @@ app.listen(PORT, () => {
 // Check for upcoming events (runs every minute)
 async function checkUpcomingEvents(remindedEvents) {
     try {
-        const events = await getEconomicCalendar();
+        // Use Europe/Paris timezone for the date
+        const now = DateTime.now().setZone('Europe/Paris');
+        const todayDate = now.toJSDate();
+        const events = await getEconomicCalendar(todayDate);
         if (!events || events.length === 0) {
             console.log('[REMINDER] No events found for today');
             return;
         }
-
-        const now = DateTime.now().setZone('Europe/Paris');
         console.log(`[REMINDER] ===== CHECKING at ${now.toFormat('HH:mm:ss')} =====`);
         console.log(`[REMINDER] Total events today: ${events.length}`);
 
@@ -484,15 +485,17 @@ function formatEventTime(event) {
 
 async function postDailyCalendarToAllGuilds() {
     try {
-        const events = await getEconomicCalendar();
+        // Use Europe/Paris timezone for the date
+        const today = DateTime.now().setZone('Europe/Paris');
+        const todayStr = today.toFormat('yyyy-MM-dd');
+        const todayDate = today.toJSDate();
+
+        const events = await getEconomicCalendar(todayDate);
 
         if (!events || events.length === 0) {
             console.log('[CRON] No economic events for today.');
             return;
         }
-
-        const today = new Date();
-        const todayStr = today.toLocaleDateString('en-CA');
 
         // Filter high and medium impact events for @everyone mention
         const importantEvents = events.filter(e => e.impact === 'high' || e.impact === 'medium');
@@ -502,7 +505,7 @@ async function postDailyCalendarToAllGuilds() {
         const embed = new EmbedBuilder()
             .setColor('#FF6600')
             .setTitle(`📅 Economic Calendar - ${todayStr}`)
-            .setURL(`https://www.forexfactory.com/calendar?day=${today.toLocaleDateString('en-US', { month: 'short' }).toLowerCase()}${today.getDate()}.${today.getFullYear()}`)
+            .setURL(`https://www.forexfactory.com/calendar?day=${today.toFormat('MMM').toLowerCase()}${today.day}.${today.year}`)
             .setDescription('Key economic events for today (times in Paris timezone).\n🔴 High | 🟠 Medium | 🟡 Low')
             .setTimestamp()
             .setFooter({ text: 'Data from forexfactory.com' });

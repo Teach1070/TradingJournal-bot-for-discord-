@@ -57,7 +57,12 @@ module.exports = {
 
             const waitingMessage = await message.channel.send('🔍 Fetching economic calendar...');
 
-            const events = await getEconomicCalendar();
+            // Use Europe/Paris timezone to get the correct date for French users
+            const today = DateTime.now().setZone('Europe/Paris');
+            const todayStr = today.toFormat('yyyy-MM-dd');
+            const todayDate = today.toJSDate();
+
+            const events = await getEconomicCalendar(todayDate);
 
             if (events === null) {
                 return waitingMessage.edit('❌ Could not fetch data from Forex Factory.');
@@ -67,9 +72,6 @@ module.exports = {
                 return waitingMessage.edit('✅ No economic events found for today.');
             }
 
-            const today = new Date();
-            const todayStr = today.toLocaleDateString('en-CA');
-
             // Filter high/medium for @everyone mention
             const importantEvents = events.filter(e => e.impact === 'high' || e.impact === 'medium');
             const mentionEveryone = importantEvents.length > 0;
@@ -77,7 +79,7 @@ module.exports = {
             const embed = new EmbedBuilder()
                 .setColor('#FF6600')
                 .setTitle(`📅 Economic Calendar - ${todayStr}`)
-                .setURL(getForexFactoryUrl(today))
+                .setURL(getForexFactoryUrl(todayDate))
                 .setDescription('Key economic events for today (times in Paris timezone).\n🔴 High | 🟠 Medium | 🟡 Low')
                 .setTimestamp()
                 .setFooter({ text: 'Data from forexfactory.com' });

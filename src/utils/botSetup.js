@@ -73,21 +73,23 @@ async function postEconomicCalendar(channel) {
         // Send loading message
         const loadingMsg = await channel.send('📅 Loading today\'s economic calendar...');
 
-        const events = await getEconomicCalendar();
+        // Use Europe/Paris timezone for the date
+        const today = DateTime.now().setZone('Europe/Paris');
+        const todayStr = today.toFormat('yyyy-MM-dd');
+        const todayDate = today.toJSDate();
+
+        const events = await getEconomicCalendar(todayDate);
 
         if (!events || events.length === 0) {
             await loadingMsg.edit('✅ No economic events found for today.');
             return;
         }
 
-        const today = new Date();
-        const todayStr = today.toLocaleDateString('en-CA');
-
         // Build embed
         const embed = new EmbedBuilder()
             .setColor('#FF6600')
             .setTitle(`📅 Economic Calendar - ${todayStr}`)
-            .setURL(`https://www.forexfactory.com/calendar?day=${today.toLocaleDateString('en-US', { month: 'short' }).toLowerCase()}${today.getDate()}.${today.getFullYear()}`)
+            .setURL(`https://www.forexfactory.com/calendar?day=${today.toFormat('MMM').toLowerCase()}${today.day}.${today.year}`)
             .setDescription('Key economic events for today (times in Paris timezone).\n🔴 High | 🟠 Medium | 🟡 Low')
             .setTimestamp()
             .setFooter({ text: 'Data from forexfactory.com • Use !economic for refresh' });

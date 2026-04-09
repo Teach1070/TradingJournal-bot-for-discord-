@@ -1,4 +1,5 @@
 const { EmbedBuilder } = require('discord.js');
+const { DateTime } = require('luxon');
 const db = require('../database/db');
 const { calculateStats } = require('../utils/statsCalculator');
 
@@ -13,12 +14,12 @@ module.exports = {
                 return message.reply('📭 No trades found. Upload an Excel file to get started!');
             }
 
-            // Filter today's trades
-            const today = new Date().toISOString().split('T')[0];
+            // Filter today's trades using Europe/Paris timezone
+            const today = DateTime.now().setZone('Europe/Paris').toFormat('yyyy-MM-dd');
             const todayTrades = allTrades.filter(t => {
                 const exitTime = t['Exit time'] || t['exitTime'];
                 if (!exitTime) return false;
-                const tradeDate = new Date(exitTime).toISOString().split('T')[0];
+                const tradeDate = DateTime.fromISO(exitTime, { zone: 'Europe/Paris' }).toFormat('yyyy-MM-dd');
                 return tradeDate === today;
             });
 

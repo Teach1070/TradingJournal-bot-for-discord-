@@ -1,4 +1,5 @@
 const { EmbedBuilder } = require('discord.js');
+const { DateTime } = require('luxon');
 const db = require('../database/db');
 const { calculateStats } = require('../utils/statsCalculator');
 
@@ -13,21 +14,16 @@ module.exports = {
                 return message.reply('📭 No trades found. Upload an Excel file to get started!');
             }
 
-            // Get start and end of current week (Monday to Sunday)
-            const now = new Date();
-            const dayOfWeek = now.getDay();
-            const diff = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
-            const startOfWeek = new Date(now.setDate(diff));
-            startOfWeek.setHours(0, 0, 0, 0);
-            const endOfWeek = new Date(startOfWeek);
-            endOfWeek.setDate(startOfWeek.getDate() + 6);
-            endOfWeek.setHours(23, 59, 59, 999);
+            // Get start and end of current week (Monday to Sunday) using Europe/Paris timezone
+            const now = DateTime.now().setZone('Europe/Paris');
+            const startOfWeek = now.startOf('week'); // Monday
+            const endOfWeek = now.endOf('week');     // Sunday
 
             // Filter this week's trades
             const weekTrades = allTrades.filter(t => {
                 const exitTime = t['Exit time'] || t['exitTime'];
                 if (!exitTime) return false;
-                const tradeDate = new Date(exitTime);
+                const tradeDate = DateTime.fromISO(exitTime, { zone: 'Europe/Paris' });
                 return tradeDate >= startOfWeek && tradeDate <= endOfWeek;
             });
 
@@ -52,7 +48,7 @@ module.exports = {
             const embed = new EmbedBuilder()
                 .setColor(stats.totalPnL >= 0 ? 0x00FF00 : 0xFF0000)
                 .setTitle(`📅 Weekly Performance - ${message.author.username}`)
-                .setDescription(`**Week of ${startOfWeek.toISOString().split('T')[0]}**`)
+                .setDescription(`**Week of ${startOfWeek.toFormat('yyyy-MM-dd')}**`)
                 .addFields(
                     { name: '💰 Weekly PnL', value: `**${stats.totalPnL >= 0 ? '+' : ''}${stats.totalPnL.toFixed(2)} $**`, inline: true },
                     { name: '🎯 Win Rate', value: `**${stats.winRate}%**`, inline: true },

@@ -1,4 +1,5 @@
 const { EmbedBuilder } = require('discord.js');
+const { DateTime } = require('luxon');
 const db = require('../database/db');
 const { calculateStats } = require('../utils/statsCalculator');
 
@@ -7,10 +8,10 @@ module.exports = {
     description: 'Display monthly trading performance',
     async execute(message, args) {
         try {
-            // Parse month and year from arguments
-            const now = new Date();
-            let month = now.getMonth() + 1;
-            let year = now.getFullYear();
+            // Parse month and year from arguments using Europe/Paris timezone
+            const now = DateTime.now().setZone('Europe/Paris');
+            let month = now.month;
+            let year = now.year;
 
             if (args.length >= 1) {
                 const parsedMonth = parseInt(args[0]);
